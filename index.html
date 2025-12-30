@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Sistem Keterlambatan Siswa - SMAN 6 Palopo</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<!-- PWA -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#003366">
+
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+<style>
+:root{--biru:#003366}
+*{box-sizing:border-box}
+
+body{
+  font-family:Arial,sans-serif;
+  background:url('fto.jpg') center/cover no-repeat fixed;
+  margin:0;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  min-height:100vh
+}
+
+.main-header{
+  width:100%;
+  background:var(--biru);
+  color:#fff;
+  text-align:center;
+  padding:14px;
+  font-size:20px;
+  font-weight:bold
+}
+
+#statusNet{
+  width:100%;
+  text-align:center;
+  padding:6px;
+  font-size:13px;
+  background:#ffc107;
+  display:none
+}
+
+.container{
+  background:#fff;
+  padding:18px;
+  max-width:520px;
+  width:95%;
+  border-radius:10px;
+  box-shadow:0 0 12px rgba(0,0,0,.25);
+  margin:15px auto
+}
+
+.header{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  margin-bottom:10px
+}
+
+.logo{width:42px}
+
+input,select,textarea,button{
+  width:100%;
+  padding:12px;
+  margin-bottom:10px;
+  font-size:14px
+}
+
+button{
+  background:var(--biru);
+  color:#fff;
+  border:none;
+  border-radius:6px;
+  cursor:pointer;
+  font-weight:bold
+}
+
+button.danger{background:#b30000}
+.hidden{display:none}
+
+ul{padding:0;margin:10px 0}
+li{
+  background:#f9f9f9;
+  padding:12px;
+  margin-bottom:10px;
+  border-left:4px solid var(--biru);
+  list-style:none;
+  border-radius:6px;
+  font-size:14px
+}
+
+.footer{
+  margin-top:auto;
+  width:100%;
+  background:var(--biru);
+  color:#fff;
+  text-align:center;
+  padding:10px;
+  font-size:12px
+}
+</style>
+</head>
+
+<body>
+
+<div class="main-header">
+SISTEM INFORMASI KETERLAMBATAN SISWA<br>SMAN 6 PALOPO
+</div>
+
+<div id="statusNet"></div>
+
+<!-- LOGIN -->
+<div class="container" id="loginBox">
+  <div class="header">
+    <img src="logo.png" class="logo">
+    <h3>Login</h3>
+  </div>
+  <input id="loginUser" placeholder="Username">
+  <input id="loginPass" type="password" placeholder="Password">
+  <button onclick="login()">Login</button>
+</div>
+
+<!-- DASHBOARD -->
+<div class="container hidden" id="dashboard">
+  <div class="header">
+    <img src="logo.png" class="logo">
+    <h3>Input Keterlambatan</h3>
+  </div>
+
+  <input id="nama" placeholder="Nama Siswa">
+  <select id="kelas">
+    <option value="">Pilih Kelas</option>
+   <option>X Latimojong</option><option>X Bromo</option><option>X rinjani</option><option>X Jayawijaya</option><option>X Bawakaraeng</option><option>X Semeru</option><option>XI Einstein</option><option>XI Phytagoras</option><option>XI Dalton</option><option>XI Galileo</option><option>XI Adam Smith</option><option>XII Celebes</option><option>XII Sumbawa</option><option>XII Andalas</option><option>XII Java</option><option>XII Borneo</option><option>XII Sebatik</option><option>XII Halmahera</option>
+  </select>
+  <input id="waktu" type="time">
+  <input id="tanggal" type="date">
+  <textarea id="alasan" placeholder="Alasan keterlambatan"></textarea>
+
+  <button onclick="simpan()">Simpan Laporan</button>
+  <button onclick="tampil()">Tampilkan Data</button>
+
+  <ul id="list"></ul>
+
+  <!-- ADMIN PANEL -->
+  <hr id="adminLine" class="hidden">
+  <div id="adminPanel" class="hidden">
+    <h4 style="text-align:center;color:#003366">Tambah Akun</h4>
+    <input id="newUser" placeholder="Username baru">
+    <input id="newPass" type="password" placeholder="Password baru">
+    <select id="newRole">
+      <option value="guru">Guru</option>
+      <option value="admin">Admin</option>
+    </select>
+    <button onclick="tambahAkun()">Tambah Akun</button>
+  </div>
+
+  <button onclick="exportExcel()">Export Excel</button>
+  <button onclick="logout()">Logout</button>
+</div>
+
+<div class="footer">© 2025 SMAN 6 PALOPO</div>
+
+<script>
+/* ============================= */
+const SHEET_URL = "https://script.google.com/macros/s/AKfycbwLBtY910Z8taBDjFgdBLreyp6jFDOs3SIZqYVwEJ7Sw1Aa8LH1a0n_AVwwh7XoNNHh/exec";
+/* ============================= */
+
+let currentUser=null;
+
+/* USER DEFAULT */
+if(!localStorage.getItem("users")){
+  localStorage.setItem("users",JSON.stringify([
+    {user:"admin",pass:"admin123",role:"admin"},
+    {user:"guru",pass:"guru123",role:"guru"}
+  ]));
+}
+
+/* LOGIN */
+function login(){
+  const users=JSON.parse(localStorage.getItem("users"));
+  const ok=users.find(u=>u.user===loginUser.value && u.pass===loginPass.value);
+  if(!ok) return alert("Login gagal");
+
+  currentUser=ok;
+  loginBox.classList.add("hidden");
+  dashboard.classList.remove("hidden");
+
+  if(currentUser.role==="admin"){
+    adminPanel.classList.remove("hidden");
+    adminLine.classList.remove("hidden");
+  }
+}
+
+/* SIMPAN DATA */
+function simpan(){
+  const data={
+    id:Date.now(),
+    nama:nama.value,
+    kelas:kelas.value,
+    waktu:waktu.value,
+    tanggal:tanggal.value,
+    alasan:alasan.value,
+    petugas:currentUser.user
+  };
+
+  if(!data.nama||!data.kelas||!data.waktu||!data.tanggal)
+    return alert("Lengkapi data");
+
+  fetch(SHEET_URL,{method:"POST",body:JSON.stringify(data)});
+  alert("Data tersimpan");
+  nama.value=kelas.value=waktu.value=alasan.value=tanggal.value="";
+}
+
+/* TAMPIL DATA */
+function tampil(){
+  list.innerHTML="<li>Memuat...</li>";
+  fetch(SHEET_URL)
+    .then(r=>r.json())
+    .then(d=>{
+      list.innerHTML="";
+      d.slice(1).forEach(r=>{
+        list.innerHTML+=`
+        <li>
+          <b>${r[1]}</b> (${r[2]})<br>
+          ⏰ ${r[3]} | 📅 ${r[4]}<br>
+          ${r[5]}<br>
+          <small>${r[6]}</small>
+          ${currentUser.role==="admin"?
+          `<button class="danger" onclick="hapus('${r[0]}')">Hapus</button>`:""}
+        </li>`;
+      });
+    });
+}
+
+/* HAPUS DATA (ADMIN + LOG) */
+function hapus(id){
+  if(!confirm("Yakin hapus data ini?"))return;
+  fetch(SHEET_URL,{
+    method:"POST",
+    body:JSON.stringify({action:"hapus",id:id,admin:currentUser.user})
+  });
+  tampil();
+}
+
+/* TAMBAH AKUN */
+function tambahAkun(){
+  let users=JSON.parse(localStorage.getItem("users"));
+  users.push({user:newUser.value,pass:newPass.value,role:newRole.value});
+  localStorage.setItem("users",JSON.stringify(users));
+  alert("Akun ditambahkan");
+  newUser.value=newPass.value="";
+}
+
+/* EXPORT */
+function exportExcel(){
+  fetch(SHEET_URL)
+    .then(r=>r.json())
+    .then(d=>{
+      const ws=XLSX.utils.aoa_to_sheet(d);
+      const wb=XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb,ws,"Laporan");
+      XLSX.writeFile(wb,"Keterlambatan_SMAN6.xlsx");
+    });
+}
+
+function logout(){location.reload()}
+</script>
+
+</body>
+</html>
